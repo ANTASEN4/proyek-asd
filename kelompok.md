@@ -2,7 +2,7 @@
 
 | No | Nama | NIM |
 |---|---|---|
-| 1 | [Althaaf Ellardian Syahputra] | [255150207111041] |
+| 1 | Althaaf Ellardian Syahputra | 255150207111041 |
 | 2 | [Nama 2] | [NIM 2] |
 | 3 | [Nama 3] | [NIM 3] |
 | 4 | [Nama 4] | [NIM 4] |
