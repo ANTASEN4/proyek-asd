@@ -18,6 +18,7 @@ Penjelasan lengkap ada di [Laporan.pdf](Laporan.pdf).
 | `prasyarat.csv` | Pasangan MK prasyarat dan MK yang membutuhkannya |
 | `mhs_01.txt` – `mhs_03.txt` | Contoh data mahasiswa |
 | `Laporan.pdf` | Laporan proyek |
+| `kelompok.md` | Nama dan NIM anggota kelompok |
 
 ## Cara menjalankan
 
