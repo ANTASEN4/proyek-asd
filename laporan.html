@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Laporan Proyek 2 ASD - Sistem Rekomendasi Mata Kuliah</title>
+<style>
+  @page { size: A4; margin: 2cm; }
+  body { font-family: "Times New Roman", serif; font-size: 11.5pt; line-height: 1.4; color: #000; }
+  h1 { font-size: 15pt; text-align: center; margin: 0 0 4pt; }
+  .sub { text-align: center; margin-bottom: 14pt; }
+  h2 { font-size: 12.5pt; margin: 14pt 0 4pt; }
+  h3 { font-size: 11.5pt; margin: 10pt 0 2pt; }
+  pre, code { font-family: Consolas, monospace; font-size: 9.5pt; }
+  pre { background: #f4f4f4; border: 1px solid #ccc; padding: 6pt; margin: 4pt 0; white-space: pre-wrap; }
+  table { border-collapse: collapse; width: 100%; font-size: 10.5pt; margin: 4pt 0; }
+  th, td { border: 1px solid #000; padding: 3pt 5pt; text-align: left; vertical-align: top; }
+  p { margin: 4pt 0; text-align: justify; }
+  ul, ol { margin: 2pt 0 2pt 18pt; padding: 0; }
+</style>
+</head>
+<body>
+<h1>Laporan Proyek 2 Algoritma dan Struktur Data<br>Sistem Rekomendasi Pengambilan Mata Kuliah</h1>
+<div class="sub">Kelompok: [Nama 1 – NIM] · [Nama 2 – NIM] · [Nama 3 – NIM] · [Nama 4 – NIM]</div>
+
+<h2>1. Gambaran Umum</h2>
+<p>Program ini membaca tiga berkas, yaitu <code>matakuliah.csv</code>, <code>prasyarat.csv</code>, dan <code>mhs_xx.txt</code>.
+Dari ketiganya, program menampilkan MK yang bisa diambil di semester berikutnya, lalu MK yang belum bisa diambil beserta alasannya.
+Kami memodelkan hubungan prasyarat sebagai <b>graf berarah tanpa siklus (DAG)</b>. Setiap MK menjadi satu simpul,
+dan setiap baris <code>prasyarat;matakuliah</code> menjadi satu sisi dari MK prasyarat ke MK yang membutuhkannya.
+Semua struktur data kami tulis sendiri tanpa memakai koleksi bawaan Java seperti ArrayList, HashMap, atau TreeMap.</p>
+
+<h2>2. Detail Struktur Data</h2>
+<h3>2.1 LinkedList&lt;T&gt; (singly linked list)</h3>
+<p>Linked list tunggal dengan pointer <code>head</code> dan <code>tail</code>. Struktur ini kami pakai di tiga tempat:
+adjacency list tiap simpul, wadah hasil DFS, dan wadah daftar output.</p>
+<table>
+<tr><th>Operasi</th><th>Keterangan</th><th>Kompleksitas</th></tr>
+<tr><td><code>add(x)</code></td><td>Sisip di akhir lewat <code>tail</code></td><td>O(1)</td></tr>
+<tr><td><code>contains(x)</code></td><td>Telusur dari <code>head</code></td><td>O(n)</td></tr>
+<tr><td><code>iterator()</code></td><td>Supaya bisa dipakai di <i>for-each</i></td><td>O(1) per langkah</td></tr>
+</table>
+
+<h3>2.2 MataKuliah (simpul graf)</h3>
+<p>Kelas ini menyimpan <code>kode</code>, <code>nama</code>, <code>sks</code>, <code>semester</code>, <code>periode</code>
+(Ganjil/Genap/Keduanya), status <code>lulus</code>, serta <code>prasyarat</code> dalam bentuk
+<code>LinkedList&lt;MataKuliah&gt;</code>, yaitu adjacency list yang menunjuk ke simpul-simpul prasyaratnya.</p>
+
+<h3>2.3 Graph (adjacency list)</h3>
+<p>Simpul disimpan di array dinamis <code>MataKuliah[]</code>. Kalau array sudah penuh, kapasitasnya digandakan.
+Secara logika, sisi graf berarah dari prasyarat ke MK yang membutuhkannya. Di memori, sisi itu kami simpan terbalik:
+setiap simpul MK mencatat prasyaratnya di adjacency list miliknya sendiri. Dengan begitu, untuk tahu
+apa saja prasyarat MK X, program cukup melihat simpul X.</p>
+<pre>Contoh sebagian graf (panah = "prasyarat dari"):
+KAL --> AL --> KA --> KALJ --> JST
+                          \--> SI
+AOK --> SO --> JK --> KI
+          \--> IMK --> PAW
+PDAS --> PLAN --> ASD --> DAA</pre>
+<table>
+<tr><th>Operasi</th><th>Keterangan</th><th>Kompleksitas</th></tr>
+<tr><td><code>addVertex(mk)</code></td><td>Tambah simpul, array digandakan jika penuh</td><td>O(1) amortized</td></tr>
+<tr><td><code>find(kode)</code></td><td>Cari simpul berdasarkan kode (linear)</td><td>O(V)</td></tr>
+<tr><td><code>addEdge(p, m)</code></td><td>Tambah <code>p</code> ke adjacency list <code>m</code></td><td>O(V)</td></tr>
+<tr><td><code>prasyaratTerpenuhi(mk)</code></td><td>Cek semua prasyarat langsung sudah lulus</td><td>O(deg(mk))</td></tr>
+<tr><td><code>prasyaratBelumLulus(mk)</code></td><td>DFS mengumpulkan prasyarat yang belum lulus</td><td>O(V·E)</td></tr>
+</table>
+<p>Pencarian <code>find</code> kami buat linear karena jumlah MK hanya sekitar 37. Kalau datanya jauh lebih banyak,
+bagian ini bisa diganti dengan hash table.</p>
+
+<h2>3. Detail Algoritma</h2>
+<h3>3.1 Membangun graf</h3>
+<ol>
+<li>Baca <code>matakuliah.csv</code> (pemisah <code>;</code>), lewati header, buat satu simpul per baris.</li>
+<li>Baca <code>prasyarat.csv</code>; untuk tiap baris <code>p;m</code> panggil <code>addEdge(p, m)</code>.</li>
+<li>Baca <code>mhs_xx.txt</code>: ambil <code>semester_berikutnya</code>, lalu tandai <code>lulus = true</code>
+pada setiap simpul yang kodenya ada di daftar <code>lulus</code>.</li>
+</ol>
+
+<h3>3.2 Menentukan MK yang bisa / belum bisa diambil</h3>
+<pre>untuk setiap simpul mk di graf:
+    jika mk.lulus atau mk tidak ditawarkan di semester_berikutnya: lewati
+    jika mk adalah Skripsi (SKR):
+        jika semua MK wajib lain sudah lulus: masukkan ke BISA
+        selain itu: masukkan ke BELUM_BISA dengan daftar MK yang belum lulus
+    else jika semua prasyarat langsung mk sudah lulus: masukkan ke BISA
+    else: masukkan ke BELUM_BISA dengan alasan = prasyaratBelumLulus(mk)</pre>
+<p>MK dianggap “ditawarkan” kalau periodenya sama dengan semester berikutnya, atau periodenya <i>Keduanya</i>
+(khusus Skripsi). Skripsi kami tangani terpisah karena syaratnya berbeda: Skripsi baru bisa diambil setelah semua MK wajib lulus.</p>
+
+<h3>3.3 DFS untuk alasan “belum lulus”</h3>
+<p>Kami ingin alasan yang ditampilkan lengkap, jadi program tidak berhenti di prasyarat langsung. Program menelusuri
+seluruh rantai prasyarat yang belum lulus dengan <b>Depth-First Search</b> rekursif ke arah prasyarat. Urutannya
+<i>post-order</i>, sehingga MK yang paling dasar muncul paling awal, sesuai urutan yang perlu diambil. Simpul yang sudah
+lulus tidak ditelusuri lagi, dan simpul yang sudah tercatat dilewati supaya tidak muncul dua kali.</p>
+<pre>dfs(mk, hasil):
+    untuk setiap p di mk.prasyarat:
+        jika p.lulus atau hasil.contains(p): lanjut
+        dfs(p, hasil)
+        hasil.add(p)      // post-order</pre>
+<p>Misalnya, seorang mahasiswa baru menyelesaikan semester 1 dan akan masuk semester genap. PAW membutuhkan IMK,
+dan IMK membutuhkan SO. Karena keduanya belum lulus, DFS menghasilkan <code>PAW: belum lulus SO, IMK</code>.</p>
+
+<h3>3.4 Kompleksitas</h3>
+<p>Membangun graf butuh O(V·E) karena <code>find</code> bersifat linear. Dalam satu kali DFS, setiap sisi diperiksa
+paling banyak sekali, tetapi setiap pemeriksaan memanggil <code>hasil.contains()</code> yang juga linear, jadi biayanya O(V·E).
+DFS dipanggil sekali per MK, sehingga penentuan rekomendasi totalnya O(V²·E). Dengan V = 37 dan E = 19,
+program tetap selesai hampir seketika.</p>
+
+<h2>4. Contoh Hasil (mhs_01.txt)</h2>
+<pre>Daftar MK yang bisa diambil:
+ 1. BD    Basis Data                                    3 SKS
+ 2. PLAN  Pemrograman Lanjut                            5 SKS
+ 3. SO    Sistem Operasi                                5 SKS
+ 4. MD    Matematika Diskret                            2 SKS
+ 5. AL    Aljabar Linear                                2 SKS
+ 6. EP    Etika Profesi                                 2 SKS
+ 7. BING  Bahasa Inggris                                2 SKS
+ 8. PANC  Pancasila                                     2 SKS
+ 9. KWU   Kewirausahaan                                 2 SKS
+10. KWN   Kewarganegaraan                               2 SKS
+11. CAP   Capstone Project                              3 SKS
+Total: 30 SKS
+
+Daftar MK yang belum bisa diambil semester depan:
+PAW: belum lulus SO, IMK
+DAA: belum lulus PLAN, ASD
+KI: belum lulus SO, JK
+KALJ: belum lulus AL, KA
+SKR: belum lulus semua MK wajib (BD, PLAN, SO, MD, AL, EP, BING, APS, ASD, JK, KA, MN, IMK, PAW, DAA, KI, KALJ, PANC, KWU, KWN, PAPB, JN, KG, JST, SI, MPPI, BIND, CAP, PKL)</pre>
+
+<h2>5. Cara Menjalankan</h2>
+<pre>javac -d out src/*.java
+java -cp out Main matakuliah.csv prasyarat.csv mhs_01.txt</pre>
+</body>
+</html>
